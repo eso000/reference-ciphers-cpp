@@ -19,7 +19,7 @@ using Block = std::array<uint8_t, MAX_BLOCK>;
 
 /* Precondition: src covers at least dst. */
 void xorBlock(std::span<uint8_t> dst, std::span<const uint8_t> src) {
-    for (size_t i = 0; i < dst.size(); ++i)
+    for (size_t i = 0; i < std::min(src.size(), dst.size()); ++i)
         dst[i] ^= src[i];
 }
 

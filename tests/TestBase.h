@@ -18,9 +18,7 @@ extern int g_fails;
 
 #define CHECK(cond, name)                                                                          \
     {                                                                                              \
-        if (cond)                                                                                  \
-            printf("PASS: %s\n", name);                                                            \
-        else {                                                                                     \
+        if (!(cond)) {                                                                             \
             printf("FAIL: %s\n", name);                                                            \
             ++g_fails;                                                                             \
         }                                                                                          \
