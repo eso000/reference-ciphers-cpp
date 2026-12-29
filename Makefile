@@ -40,7 +40,7 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 FORMAT_DIRS := src include tests
-FORMAT_FILES := $(shell find $(FORMAT_DIRS) -type f \( -name '*.c' -o -name '*.h' \) 2>/dev/null)
+FORMAT_FILES := $(shell find $(FORMAT_DIRS) -type f \( -name '*.cpp' -o -name '*.h' \) 2>/dev/null)
 
 format:
 	clang-format -i $(FORMAT_FILES)

@@ -13,220 +13,218 @@ namespace block {
 using namespace detail;
 using namespace tables::des;
 
-FORCE_INLINE uint32_t rotl28(uint32_t xr, int times)
-{
-	return ((xr << times) | (xr >> (28 - times))) & 0xFFFFFFF;
+FORCE_INLINE uint32_t rotl28(uint32_t xr, int times) {
+    return ((xr << times) | (xr >> (28 - times))) & 0xFFFFFFF;
 }
 
-	uint64_t DES::feistel(uint32_t r, int i) const
-	{
-		uint64_t temp = permutate(r, ExpentionPerm_data, 32) ^ Subkeys[i];
-		if (use_alt)
-		{
-			return SPBox[0][(temp>>42)&0x3f] ^ SPBox[1][(temp>>36)&0x3f] ^ SPBox[2][(temp>>30)&0x3f] ^ SPBox[3][(temp>>24)&0x3f]
-			^ SPBox[4][(temp>>18)&0x3f] ^ SPBox[5][(temp>>12)&0x3f] ^ SPBox[6][(temp>>6)&0x3f] ^ SPBox[7][temp&0x3f];
-		}
-		temp = SBoxes0_data[temp>>42] << 28 | SBoxes1_data[temp>>36&0b111111] << 24 | SBoxes2_data[temp>>30&0b111111] << 20
-		| SBoxes3_data[temp>>24&0b111111] << 16 | SBoxes4_data[temp>>18&0b111111] << 12 | SBoxes5_data[temp>>12&0b111111] << 8
-		| SBoxes6_data[temp>>6&0b111111] << 4| SBoxes7_data[temp&0b111111];
-		return permutate(temp, PBox_data,32);
-	}
-
-	void DES::round(uint32_t &l, uint32_t &r, int i) const
-	{
-		l ^= (uint32_t)feistel(r, i);
-	}
-
-
-static inline uint32_t rol32(uint32_t x, int n)
-{
-	n &= 31;
-	if (!n)
-		return x;
-	return (x << n) | (x >> (32 - n));
+uint64_t DES::feistel(uint32_t r, int i) const {
+    uint64_t temp = permutate(r, ExpentionPerm_data, 32) ^ Subkeys[i];
+    if (use_alt) {
+        return SPBox[0][(temp >> 42) & 0x3f] ^ SPBox[1][(temp >> 36) & 0x3f] ^
+               SPBox[2][(temp >> 30) & 0x3f] ^ SPBox[3][(temp >> 24) & 0x3f] ^
+               SPBox[4][(temp >> 18) & 0x3f] ^ SPBox[5][(temp >> 12) & 0x3f] ^
+               SPBox[6][(temp >> 6) & 0x3f] ^ SPBox[7][temp & 0x3f];
+    }
+    temp = SBoxes0_data[temp >> 42] << 28 | SBoxes1_data[temp >> 36 & 0b111111] << 24 |
+           SBoxes2_data[temp >> 30 & 0b111111] << 20 | SBoxes3_data[temp >> 24 & 0b111111] << 16 |
+           SBoxes4_data[temp >> 18 & 0b111111] << 12 | SBoxes5_data[temp >> 12 & 0b111111] << 8 |
+           SBoxes6_data[temp >> 6 & 0b111111] << 4 | SBoxes7_data[temp & 0b111111];
+    return permutate(temp, PBox_data, 32);
 }
 
-static inline uint32_t ror32(uint32_t x, int n)
-{
-	n &= 31;
-	if (!n)
-		return x;
-	return (x >> n) | (x << (32 - n));
+void DES::round(uint32_t &l, uint32_t &r, int i) const { l ^= (uint32_t)feistel(r, i); }
+
+static inline uint32_t rol32(uint32_t x, int n) {
+    n &= 31;
+    if (!n)
+        return x;
+    return (x << n) | (x >> (32 - n));
 }
 
-uint64_t DES::ip_perm_alt(uint64_t block)
-{
-	uint32_t left = block >> 32;
-	uint32_t right = block & 0xffffffff;
-	uint32_t work;
-
-	right = rol32(right, 4);
-	work = (left ^ right) & 0xf0f0f0f0;
-	left ^= work;
-	right = ror32(right ^ work, 20);
-	work = (left ^ right) & 0xffff0000;
-	left ^= work;
-	right = ror32(right ^ work, 18);
-	work = (left ^ right) & 0x33333333;
-	left ^= work;
-	right = ror32(right ^ work, 6);
-	work = (left ^ right) & 0x00ff00ff;
-	left ^= work;
-	right = rol32(right ^ work, 9);
-	work = (left ^ right) & 0xaaaaaaaa;
-	left = rol32(left ^ work, 1);
-	right ^= work;
-	return ((uint64_t)rol32(left, 31) << 32) | rol32(right, 31);
+static inline uint32_t ror32(uint32_t x, int n) {
+    n &= 31;
+    if (!n)
+        return x;
+    return (x >> n) | (x << (32 - n));
 }
 
-uint64_t DES::fp_perm_alt(uint64_t block)
-{
-	uint32_t left = block >> 32;
-	uint32_t right = block & 0xffffffff;
-	uint32_t work;
+uint64_t DES::ip_perm_alt(uint64_t block) {
+    uint32_t left = block >> 32;
+    uint32_t right = block & 0xffffffff;
+    uint32_t work;
 
-	left = rol32(left, 1);
-	right = rol32(right, 1);
-	work = (ror32(left, 1) ^ right) & 0xaaaaaaaa;
-	left = ror32(left, 1) ^ work;
-	right ^= work;
-	work = (left ^ ror32(right, 9)) & 0x00ff00ff;
-	left ^= work;
-	right = ror32(right, 9) ^ work;
-	work = (left ^ rol32(right, 6)) & 0x33333333;
-	left ^= work;
-	right = rol32(right, 6) ^ work;
-	work = (left ^ rol32(right, 18)) & 0xffff0000;
-	left ^= work;
-	right = rol32(right, 18) ^ work;
-	work = (left ^ rol32(right, 20)) & 0xf0f0f0f0;
-	left ^= work;
-	right = rol32(right, 20) ^ work;
-	right = ror32(right, 4);
-	return ((uint64_t)left << 32) | right;
+    right = rol32(right, 4);
+    work = (left ^ right) & 0xf0f0f0f0;
+    left ^= work;
+    right = ror32(right ^ work, 20);
+    work = (left ^ right) & 0xffff0000;
+    left ^= work;
+    right = ror32(right ^ work, 18);
+    work = (left ^ right) & 0x33333333;
+    left ^= work;
+    right = ror32(right ^ work, 6);
+    work = (left ^ right) & 0x00ff00ff;
+    left ^= work;
+    right = rol32(right ^ work, 9);
+    work = (left ^ right) & 0xaaaaaaaa;
+    left = rol32(left ^ work, 1);
+    right ^= work;
+    return ((uint64_t)rol32(left, 31) << 32) | rol32(right, 31);
 }
 
+uint64_t DES::fp_perm_alt(uint64_t block) {
+    uint32_t left = block >> 32;
+    uint32_t right = block & 0xffffffff;
+    uint32_t work;
 
-	uint64_t DES::permutate(uint64_t x, std::span<const uint8_t> P, int base_size)
-	{
-		uint64_t result = 0;
-		for (size_t i = 0; i < P.size(); ++i)
-		{
-			result <<= 1;
-			result |= (x>>(base_size-P[i])&1);
-		}
-		return result;
-	}
+    left = rol32(left, 1);
+    right = rol32(right, 1);
+    work = (ror32(left, 1) ^ right) & 0xaaaaaaaa;
+    left = ror32(left, 1) ^ work;
+    right ^= work;
+    work = (left ^ ror32(right, 9)) & 0x00ff00ff;
+    left ^= work;
+    right = ror32(right, 9) ^ work;
+    work = (left ^ rol32(right, 6)) & 0x33333333;
+    left ^= work;
+    right = rol32(right, 6) ^ work;
+    work = (left ^ rol32(right, 18)) & 0xffff0000;
+    left ^= work;
+    right = rol32(right, 18) ^ work;
+    work = (left ^ rol32(right, 20)) & 0xf0f0f0f0;
+    left ^= work;
+    right = rol32(right, 20) ^ work;
+    right = ror32(right, 4);
+    return ((uint64_t)left << 32) | right;
+}
 
-	void DES::generateKeys(std::span<const uint8_t> key){
-		keySet = false;
-		if (key.size() != 8)
-			throw std::invalid_argument("DES key must be 8 bytes, got " + std::to_string(key.size()));
-		Subkeys.clear();
-		uint64_t leftKey = 0;
-		for (uint8_t b : key)
-			leftKey = (leftKey << 8) | b;
-		leftKey = permutate(leftKey, keyperm1_data, 64);
-		uint64_t rightKey = leftKey&0b1111111111111111111111111111;
-		leftKey >>= 28;
-		int shift;
-		for (int i =0;i<16;i++){
-			shift = 2;
-			if ((i + 1 ==  1) || (i + 1 ==  2)|| (i + 1 ==  9)||(i + 1 ==  16)){
-				shift = 1;
-			}
-			leftKey = rotl28(leftKey, shift);
-			rightKey = rotl28(rightKey, shift);
-			Subkeys.push_back(permutate( (leftKey<<28)| rightKey,keyperm2_data, 28*2));
-		}
-		keySet = true;
-	}
+uint64_t DES::permutate(uint64_t x, std::span<const uint8_t> P, int base_size) {
+    uint64_t result = 0;
+    for (size_t i = 0; i < P.size(); ++i) {
+        result <<= 1;
+        result |= (x >> (base_size - P[i]) & 1);
+    }
+    return result;
+}
 
-	void DES::encryptBlock(uint8_t *block) const
-	{
-		requireKey();
-		uint8_t *lb = block;
-		uint8_t *rb = block + 4;
-		uint32_t left = load32_be(lb);
-		uint32_t right = load32_be(rb);
+void DES::generateKeys(std::span<const uint8_t> key) {
+    keySet = false;
+    if (key.size() != 8)
+        throw std::invalid_argument("DES key must be 8 bytes, got " + std::to_string(key.size()));
+    Subkeys.clear();
+    uint64_t leftKey = 0;
+    for (uint8_t b : key)
+        leftKey = (leftKey << 8) | b;
+    leftKey = permutate(leftKey, keyperm1_data, 64);
+    uint64_t rightKey = leftKey & 0b1111111111111111111111111111;
+    leftKey >>= 28;
+    int shift;
+    for (int i = 0; i < 16; i++) {
+        shift = 2;
+        if ((i + 1 == 1) || (i + 1 == 2) || (i + 1 == 9) || (i + 1 == 16)) {
+            shift = 1;
+        }
+        leftKey = rotl28(leftKey, shift);
+        rightKey = rotl28(rightKey, shift);
+        Subkeys.push_back(permutate((leftKey << 28) | rightKey, keyperm2_data, 28 * 2));
+    }
+    keySet = true;
+}
 
-		uint64_t temp;
-		if (use_alt)
-			temp = ip_perm_alt((uint64_t)left << 32 | right);
-		else
-					temp = permutate((uint64_t)left<<32|right,initialperm_data, 64);
-		left = (uint32_t)(temp >> 32);
-		right = (uint32_t)(temp & 0xffffffff);
+void DES::encryptBlock(uint8_t *block) const {
+    requireKey();
+    uint8_t *lb = block;
+    uint8_t *rb = block + 4;
+    uint32_t left = load32_be(lb);
+    uint32_t right = load32_be(rb);
 
-		round (left, right, 0) ;  round (right, left, 1) ;
-		round (left, right, 2) ;  round (right, left, 3) ;
-		round (left, right, 4) ;  round (right, left, 5) ;
-		round (left, right, 6) ;  round (right, left, 7) ;
-		round (left, right, 8) ;  round (right, left, 9) ;
-		round (left, right, 10) ; round (right, left, 11) ;
-		round (left, right, 12) ; round (right, left, 13) ;
-		round (left, right, 14) ; round (right, left, 15) ;
+    uint64_t temp;
+    if (use_alt)
+        temp = ip_perm_alt((uint64_t)left << 32 | right);
+    else
+        temp = permutate((uint64_t)left << 32 | right, initialperm_data, 64);
+    left = (uint32_t)(temp >> 32);
+    right = (uint32_t)(temp & 0xffffffff);
 
-		if (use_alt)
-			temp = fp_perm_alt((uint64_t)right << 32 | left);
-		else
-					temp = permutate((uint64_t)right<<32|left,inverseperm_data, 64);
+    round(left, right, 0);
+    round(right, left, 1);
+    round(left, right, 2);
+    round(right, left, 3);
+    round(left, right, 4);
+    round(right, left, 5);
+    round(left, right, 6);
+    round(right, left, 7);
+    round(left, right, 8);
+    round(right, left, 9);
+    round(left, right, 10);
+    round(right, left, 11);
+    round(left, right, 12);
+    round(right, left, 13);
+    round(left, right, 14);
+    round(right, left, 15);
 
-		right = (uint32_t)(temp & 0xffffffff);
-		left = (uint32_t)(temp >> 32);
-		store32_be(lb, left);
-		store32_be(rb, right);
-	}
+    if (use_alt)
+        temp = fp_perm_alt((uint64_t)right << 32 | left);
+    else
+        temp = permutate((uint64_t)right << 32 | left, inverseperm_data, 64);
 
-	void DES::decryptBlock(uint8_t *block) const
-	{
-		requireKey();
-		uint8_t *lb = block;
-		uint8_t *rb = block + 4;
-		uint32_t left = load32_be(lb);
-		uint32_t right = load32_be(rb);
+    right = (uint32_t)(temp & 0xffffffff);
+    left = (uint32_t)(temp >> 32);
+    store32_be(lb, left);
+    store32_be(rb, right);
+}
 
-		uint64_t temp;
-		if (use_alt)
-			temp = ip_perm_alt((uint64_t)left << 32 | right);
-		else
-					temp = permutate((uint64_t)left<<32|right,initialperm_data, 64);
-		left = (uint32_t)(temp >> 32);
-		right = (uint32_t)(temp & 0xffffffff);
+void DES::decryptBlock(uint8_t *block) const {
+    requireKey();
+    uint8_t *lb = block;
+    uint8_t *rb = block + 4;
+    uint32_t left = load32_be(lb);
+    uint32_t right = load32_be(rb);
 
-		round (left, right, 15) ;  round (right, left, 14) ;
-		round (left, right, 13) ;  round (right, left, 12) ;
-		round (left, right, 11) ;  round (right, left, 10) ;
-		round (left, right,  9) ;  round (right, left,  8) ;
-		round (left, right,  7) ;  round (right, left,  6) ;
-		round (left, right,  5) ;  round (right, left,  4) ;
-		round (left, right,  3) ;  round (right, left,  2) ;
-		round (left, right,  1) ;  round (right, left,  0) ;
+    uint64_t temp;
+    if (use_alt)
+        temp = ip_perm_alt((uint64_t)left << 32 | right);
+    else
+        temp = permutate((uint64_t)left << 32 | right, initialperm_data, 64);
+    left = (uint32_t)(temp >> 32);
+    right = (uint32_t)(temp & 0xffffffff);
 
-		if (use_alt)
-			temp = fp_perm_alt((uint64_t)right << 32 | left);
-		else
-					temp = permutate((uint64_t)right<<32|left,inverseperm_data, 64);
+    round(left, right, 15);
+    round(right, left, 14);
+    round(left, right, 13);
+    round(right, left, 12);
+    round(left, right, 11);
+    round(right, left, 10);
+    round(left, right, 9);
+    round(right, left, 8);
+    round(left, right, 7);
+    round(right, left, 6);
+    round(left, right, 5);
+    round(right, left, 4);
+    round(left, right, 3);
+    round(right, left, 2);
+    round(left, right, 1);
+    round(right, left, 0);
 
-		right = (uint32_t)(temp & 0xffffffff);
-		left = (uint32_t)(temp >> 32);
-		store32_be(lb, left);
-		store32_be(rb, right);
-	}
+    if (use_alt)
+        temp = fp_perm_alt((uint64_t)right << 32 | left);
+    else
+        temp = permutate((uint64_t)right << 32 | left, inverseperm_data, 64);
 
-	size_t DES::blockSize() const noexcept
-	{
-		return 8;
-	}
+    right = (uint32_t)(temp & 0xffffffff);
+    left = (uint32_t)(temp >> 32);
+    store32_be(lb, left);
+    store32_be(rb, right);
+}
 
-	std::vector<uint8_t> DES::encrypt(std::span<const uint8_t> plt) const
-	{
-		return encryptMode(plt, BlockMode::ECB, Padding::PKCS7);
-	}
+size_t DES::blockSize() const noexcept { return 8; }
 
-	std::vector<uint8_t> DES::decrypt(std::span<const uint8_t> plt) const
-	{
-		return decryptMode(plt, BlockMode::ECB, Padding::PKCS7);
-	}
+std::vector<uint8_t> DES::encrypt(std::span<const uint8_t> plt) const {
+    return encryptMode(plt, BlockMode::ECB, Padding::PKCS7);
+}
+
+std::vector<uint8_t> DES::decrypt(std::span<const uint8_t> plt) const {
+    return decryptMode(plt, BlockMode::ECB, Padding::PKCS7);
+}
 
 } // namespace block
