@@ -41,14 +41,14 @@ Six modes of operation are shared by every cipher through the `BlockCipher` base
 - **Unpadding** is validated: a malformed strict padding or an empty ciphertext with a strict scheme is an error, not silently-returned data.
 - **Stream-like modes (CFB, OFB, CTR)** work on arbitrary lengths and ignore the padding argument, so the ciphertext is exactly as long as the plaintext.
 - An IV is required for every mode except ECB and must be exactly one block long; a wrong-sized IV is an error rather than being silently adjusted.
-- `encryptBlock()`/`decryptBlock()`, every mode method and the file methods throw `std::logic_error` until `generateKeys()` has completed successfully. A failed `generateKeys()` leaves the cipher unusable rather than exposing a partial key schedule.
+- `encryptBlock()`/`decryptBlock()`, every mode method and the file methods throw `std::logic_error` until `generateKeys()` has completed successfully. A failed `generateKeys()` leaves the cipher unusable rather than exposing a partial key schedule. `encryptBlock()`/`decryptBlock()` also throw `std::invalid_argument` if the span is not exactly one block long.
 
 ## Design
 
 - **Object-oriented API**: Each cipher inherits from the abstract `BlockCipher` base class, which provides shared bit manipulation, endianness helpers, and mode implementations.
 - **Shared infrastructure**: Bitwise helpers (`rotl`, `rotr`, byte extraction, big/little-endian load/store) are free functions in the private `src/bits.h` (`block::detail`), shared by the cipher implementations instead of being copied into each one.
 - **Constant tables**: S-boxes and the like are `inline constexpr std::array` objects in `src/*_data.h` (`block::tables::<cipher>`), shared by every instance. A cipher object holds only its key schedule.
-- **Spans, not pointers**: The mode methods take `std::span` (`encryptCBC(data, iv)`), so a buffer and its length travel together. Keys are passed as `std::span<const uint8_t>`, like the C and Python siblings. Everything lives in the `block` namespace.
+- **Spans, not pointers**: Every buffer-taking API — `encryptBlock()`/`decryptBlock()`, the mode methods (`encryptCBC(data, iv)`), `generateKeys()` and the bit helpers — takes `std::span`, so a buffer and its length travel together. Fixed-extent spans and `uint32_t &` out-parameters carry that size information into the cipher internals. Everything lives in the `block` namespace.
 - **Optimized implementations**: AES uses T-tables for efficient round computation; hot paths are marked with `__attribute__((always_inline))` where beneficial.
 - **Unified testing**: A shared `TestBase` framework and centralized test vectors (`tests/vectors.h`) provide consistent known-answer and round-trip testing across all ciphers.
 

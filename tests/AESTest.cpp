@@ -11,7 +11,7 @@ using namespace block;
 class AESSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<AES> c(new AES());
+        auto c = std::make_unique<AES>();
         c->generateKeys(hexToVec(keyHex));
         return c;
     }

@@ -30,9 +30,9 @@ class DES final : public BlockCipher {
 
     size_t blockSize() const noexcept override;
 
-    void encryptBlock(uint8_t *block) const override;
+    void encryptBlock(std::span<uint8_t> block) const override;
 
-    void decryptBlock(uint8_t *block) const override;
+    void decryptBlock(std::span<uint8_t> block) const override;
 
     std::vector<uint8_t> encrypt(std::span<const uint8_t> plt) const;
 

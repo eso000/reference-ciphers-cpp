@@ -16,7 +16,7 @@ using namespace detail;
 using namespace tables::aes;
 
 /* The key schedule works on four-byte columns: rotate, SubBytes and XOR. */
-FORCE_INLINE void aes_rotl4(uint8_t *a) {
+FORCE_INLINE void aes_rotl4(std::span<uint8_t, 4> a) {
     uint8_t t = a[0];
     a[0] = a[1];
     a[1] = a[2];
@@ -24,18 +24,14 @@ FORCE_INLINE void aes_rotl4(uint8_t *a) {
     a[3] = t;
 }
 
-FORCE_INLINE void aes_xor4(uint8_t *a, const uint8_t *b) {
+FORCE_INLINE void aes_xor4(std::span<uint8_t, 4> a, std::span<const uint8_t, 4> b) {
     a[0] ^= b[0];
     a[1] ^= b[1];
     a[2] ^= b[2];
     a[3] ^= b[3];
 }
 
-FORCE_INLINE void aes_xor4(std::vector<uint8_t> &a, const std::vector<uint8_t> &b) {
-    aes_xor4(a.data(), b.data());
-}
-
-FORCE_INLINE void aes_subBytes4(uint8_t *a, const std::array<uint8_t, 256> &sbox) {
+FORCE_INLINE void aes_subBytes4(std::span<uint8_t, 4> a, const std::array<uint8_t, 256> &sbox) {
     a[0] = sbox[a[0]];
     a[1] = sbox[a[1]];
     a[2] = sbox[a[2]];
@@ -43,23 +39,17 @@ FORCE_INLINE void aes_subBytes4(uint8_t *a, const std::array<uint8_t, 256> &sbox
 }
 
 /* Loads the block into columns and applies the first round key. */
-FORCE_INLINE void aes_firstRound(uint32_t cols[4], const uint8_t *p, const AES &a, int k) {
-    cols[0] =
-        (((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3]) ^
-        a.Subkeys[k + 0];
-    cols[1] =
-        (((uint32_t)p[4] << 24) | ((uint32_t)p[5] << 16) | ((uint32_t)p[6] << 8) | (uint32_t)p[7]) ^
-        a.Subkeys[k + 1];
-    cols[2] = (((uint32_t)p[8] << 24) | ((uint32_t)p[9] << 16) | ((uint32_t)p[10] << 8) |
-               (uint32_t)p[11]) ^
-              a.Subkeys[k + 2];
-    cols[3] = (((uint32_t)p[12] << 24) | ((uint32_t)p[13] << 16) | ((uint32_t)p[14] << 8) |
-               (uint32_t)p[15]) ^
-              a.Subkeys[k + 3];
+FORCE_INLINE void aes_firstRound(std::span<uint32_t, 4> cols, std::span<const uint8_t, 16> p,
+                                 const AES &a, int k) {
+    cols[0] = load32_be(p.subspan<0, 4>()) ^ a.Subkeys[k + 0];
+    cols[1] = load32_be(p.subspan<4, 4>()) ^ a.Subkeys[k + 1];
+    cols[2] = load32_be(p.subspan<8, 4>()) ^ a.Subkeys[k + 2];
+    cols[3] = load32_be(p.subspan<12, 4>()) ^ a.Subkeys[k + 3];
 }
 
 /* SubBytes, ShiftRows, MixColumns and AddRoundKey through the T-tables. */
-FORCE_INLINE void aes_round(const uint32_t col1[4], uint32_t col2[4], const AES &a, int i) {
+FORCE_INLINE void aes_round(std::span<const uint32_t, 4> col1, std::span<uint32_t, 4> col2,
+                            const AES &a, int i) {
     col2[0] = MixRowCol0_data[byte0(col1[0])] ^ MixRowCol1_data[byte1(col1[1])] ^
               MixRowCol2_data[byte2(col1[2])] ^ MixRowCol3_data[byte3(col1[3])] ^ a.Subkeys[4 * i];
     col2[1] = MixRowCol0_data[byte0(col1[1])] ^ MixRowCol1_data[byte1(col1[2])] ^
@@ -74,7 +64,8 @@ FORCE_INLINE void aes_round(const uint32_t col1[4], uint32_t col2[4], const AES 
 }
 
 /* The last encryption step: SubBytes, ShiftRows, AddRoundKey and store. */
-FORCE_INLINE void aes_lastRound(const uint32_t cols[4], uint8_t *p, const AES &a, int i) {
+FORCE_INLINE void aes_lastRound(std::span<const uint32_t, 4> cols, std::span<uint8_t, 16> p,
+                                const AES &a, int i) {
     p[0] = SBoxes_data[byte0(cols[0])] ^ (uint8_t)(a.Subkeys[i] >> 24);
     p[1] = SBoxes_data[byte1(cols[1])] ^ (uint8_t)(a.Subkeys[i] >> 16);
     p[2] = SBoxes_data[byte2(cols[2])] ^ (uint8_t)(a.Subkeys[i] >> 8);
@@ -97,7 +88,8 @@ FORCE_INLINE void aes_lastRound(const uint32_t cols[4], uint8_t *p, const AES &a
 }
 
 /* The last decryption step: AddRoundKey and store. */
-FORCE_INLINE void aes_lastInvRound(const uint32_t cols[4], uint8_t *p, const AES &a, int i) {
+FORCE_INLINE void aes_lastInvRound(std::span<const uint32_t, 4> cols, std::span<uint8_t, 16> p,
+                                   const AES &a, int i) {
     p[0] = byte0(cols[0]) ^ (uint8_t)(a.Subkeys[i] >> 24);
     p[1] = byte1(cols[0]) ^ (uint8_t)(a.Subkeys[i] >> 16);
     p[2] = byte2(cols[0]) ^ (uint8_t)(a.Subkeys[i] >> 8);
@@ -120,7 +112,7 @@ FORCE_INLINE void aes_lastInvRound(const uint32_t cols[4], uint8_t *p, const AES
 }
 
 /* InvMixColumns, through the inverse T-tables. */
-FORCE_INLINE void aes_invMixRows(const uint32_t coln1[4], uint32_t coln2[4]) {
+FORCE_INLINE void aes_invMixRows(std::span<const uint32_t, 4> coln1, std::span<uint32_t, 4> coln2) {
     coln2[0] = invMixRowCol0_data[byte0(coln1[0])] ^ invMixRowCol1_data[byte1(coln1[0])] ^
                invMixRowCol2_data[byte2(coln1[0])] ^ invMixRowCol3_data[byte3(coln1[0])];
     coln2[1] = invMixRowCol0_data[byte0(coln1[1])] ^ invMixRowCol1_data[byte1(coln1[1])] ^
@@ -132,7 +124,8 @@ FORCE_INLINE void aes_invMixRows(const uint32_t coln1[4], uint32_t coln2[4]) {
 }
 
 /* InvShiftRows and InvSubBytes in one pass. */
-FORCE_INLINE void aes_invShiftRowsSB(const uint32_t cols1[4], uint32_t cols2[4]) {
+FORCE_INLINE void aes_invShiftRowsSB(std::span<const uint32_t, 4> cols1,
+                                     std::span<uint32_t, 4> cols2) {
     cols2[0] = ((uint32_t)InvSBoxes_data[byte0(cols1[0])] << 24) |
                (InvSBoxes_data[byte1(cols1[3])] << 16) | (InvSBoxes_data[byte2(cols1[2])] << 8) |
                InvSBoxes_data[byte3(cols1[1])];
@@ -149,7 +142,8 @@ FORCE_INLINE void aes_invShiftRowsSB(const uint32_t cols1[4], uint32_t cols2[4])
 
 /* One inverse round, in place on col1: AddRoundKey, InvMixColumns, then
    InvShiftRows and InvSubBytes. col2 is scratch. */
-FORCE_INLINE void aes_invRound(uint32_t col1[4], uint32_t col2[4], const AES &a, int i) {
+FORCE_INLINE void aes_invRound(std::span<uint32_t, 4> col1, std::span<uint32_t, 4> col2,
+                               const AES &a, int i) {
     col1[0] ^= a.Subkeys[4 * i];
     col1[1] ^= a.Subkeys[4 * i + 1];
     col1[2] ^= a.Subkeys[4 * i + 2];
@@ -197,12 +191,12 @@ void AES::generateKeys(std::span<const uint8_t> key) {
     if (N == 8)
         R = 15;
 
-    std::vector<std::vector<uint8_t>> W;
+    std::vector<std::array<uint8_t, 4>> W;
     for (size_t i = 0; i < key.size(); i += 4)
         W.push_back({key[i], key[i + 1], key[i + 2], key[i + 3]});
 
-    uint8_t rcon[4] = {1, 0, 0, 0};
-    std::vector<uint8_t> temp;
+    std::array<uint8_t, 4> rcon{1, 0, 0, 0};
+    std::array<uint8_t, 4> temp{};
     for (int x = N; x < 4 * R; ++x) {
         temp = W[x - 1];
         if (x % N == 0) {
@@ -213,13 +207,13 @@ void AES::generateKeys(std::span<const uint8_t> key) {
                     rcon[0] = (2 * rcon[0]) ^ 0x11B;
                 }
             }
-            aes_rotl4(temp.data());
-            aes_subBytes4(temp.data(), SBoxes_data);
-            aes_xor4(temp.data(), rcon);
+            aes_rotl4(temp);
+            aes_subBytes4(temp, SBoxes_data);
+            aes_xor4(temp, rcon);
             aes_xor4(temp, W[x - N]);
             W.push_back(temp);
         } else if (N > 6 && x % N == 4) {
-            aes_subBytes4(temp.data(), SBoxes_data);
+            aes_subBytes4(temp, SBoxes_data);
             aes_xor4(temp, W[x - N]);
             W.push_back(temp);
         } else {
@@ -234,9 +228,9 @@ void AES::generateKeys(std::span<const uint8_t> key) {
     keySet = true;
 }
 
-void AES::encrypt_block128(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::encrypt_block128(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnA, p, *this, 0);
     aes_round(columnA, columnB, *this, 1);
@@ -251,9 +245,9 @@ void AES::encrypt_block128(uint8_t *p) const {
     aes_lastRound(columnB, p, *this, 40);
 }
 
-void AES::encrypt_block192(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::encrypt_block192(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnA, p, *this, 0);
     aes_round(columnA, columnB, *this, 1);
@@ -270,9 +264,9 @@ void AES::encrypt_block192(uint8_t *p) const {
     aes_lastRound(columnB, p, *this, 48);
 }
 
-void AES::encrypt_block256(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::encrypt_block256(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnA, p, *this, 0);
     aes_round(columnA, columnB, *this, 1);
@@ -291,9 +285,9 @@ void AES::encrypt_block256(uint8_t *p) const {
     aes_lastRound(columnB, p, *this, 56);
 }
 
-void AES::decrypt_block128(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::decrypt_block128(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnB, p, *this, 40);
     aes_invShiftRowsSB(columnB, columnA);
@@ -309,9 +303,9 @@ void AES::decrypt_block128(uint8_t *p) const {
     aes_lastInvRound(columnA, p, *this, 0);
 }
 
-void AES::decrypt_block192(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::decrypt_block192(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnB, p, *this, 48);
     aes_invShiftRowsSB(columnB, columnA);
@@ -329,9 +323,9 @@ void AES::decrypt_block192(uint8_t *p) const {
     aes_lastInvRound(columnA, p, *this, 0);
 }
 
-void AES::decrypt_block256(uint8_t *p) const {
-    uint32_t columnA[4];
-    uint32_t columnB[4];
+void AES::decrypt_block256(std::span<uint8_t, 16> p) const {
+    std::array<uint32_t, 4> columnA{};
+    std::array<uint32_t, 4> columnB{};
 
     aes_firstRound(columnB, p, *this, 56);
     aes_invShiftRowsSB(columnB, columnA);
@@ -353,32 +347,32 @@ void AES::decrypt_block256(uint8_t *p) const {
 
 size_t AES::blockSize() const noexcept { return 16; }
 
-void AES::encryptBlock(uint8_t *block) const {
-    requireKey();
+void AES::encryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
     switch (Subkeys.size()) {
     case 60:
-        encrypt_block256(block);
+        encrypt_block256(block.first<16>());
         break;
     case 52:
-        encrypt_block192(block);
+        encrypt_block192(block.first<16>());
         break;
     case 44:
-        encrypt_block128(block);
+        encrypt_block128(block.first<16>());
         break;
     }
 }
 
-void AES::decryptBlock(uint8_t *block) const {
-    requireKey();
+void AES::decryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
     switch (Subkeys.size()) {
     case 60:
-        decrypt_block256(block);
+        decrypt_block256(block.first<16>());
         break;
     case 52:
-        decrypt_block192(block);
+        decrypt_block192(block.first<16>());
         break;
     case 44:
-        decrypt_block128(block);
+        decrypt_block128(block.first<16>());
         break;
     }
 }

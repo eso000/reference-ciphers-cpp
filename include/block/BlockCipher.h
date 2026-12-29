@@ -23,9 +23,11 @@ class BlockCipher {
 
     [[nodiscard]] virtual size_t blockSize() const noexcept = 0;
 
-    virtual void encryptBlock(uint8_t *block) const = 0;
+    /* Encrypt or decrypt one block in place. A wrong-sized span is an error
+       rather than a buffer over- or underrun. */
+    virtual void encryptBlock(std::span<uint8_t> block) const = 0;
 
-    virtual void decryptBlock(uint8_t *block) const = 0;
+    virtual void decryptBlock(std::span<uint8_t> block) const = 0;
 
     /* The mode functions work in place on `data`. Chained modes need an IV of
        exactly one block and throw std::invalid_argument otherwise. A trailing
@@ -82,6 +84,8 @@ class BlockCipher {
     bool keySet = false;
 
     void requireKey() const;
+
+    void requireBlock(std::span<uint8_t> block) const;
 
   private:
     void validateIV(std::span<const uint8_t> iv, BlockMode mode) const;

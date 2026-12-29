@@ -16,7 +16,7 @@ using namespace block;
 class DESAltSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<DES> c(new DES(true));
+        auto c = std::make_unique<DES>(true);
         c->generateKeys(hexToVec(keyHex));
         return c;
     }
@@ -25,7 +25,7 @@ class DESAltSuite : public CipherTestBase {
 class DESNaiveSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<DES> c(new DES(false));
+        auto c = std::make_unique<DES>(false);
         c->generateKeys(hexToVec(keyHex));
         return c;
     }

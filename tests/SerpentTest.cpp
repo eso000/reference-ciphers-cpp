@@ -11,7 +11,7 @@ using namespace block;
 class SerpentSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<Serpent> c(new Serpent());
+        auto c = std::make_unique<Serpent>();
         c->generateKeys(hexToVec(keyHex));
         return c;
     }

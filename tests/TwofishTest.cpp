@@ -2,6 +2,7 @@
 #include <string>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 
 #include "TestBase.h"
@@ -13,24 +14,24 @@ using namespace block;
 class TwofishSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<Twofish> c(new Twofish());
+        auto c = std::make_unique<Twofish>();
         c->generateKeys(hexToVec(keyHex));
         return c;
     }
 };
 
-uint8_t unpadPKCS(std::vector<uint8_t> *v) {
-    uint8_t n = v->back();
-    if (n < 1 || n > 16 || n > v->size())
+static uint8_t unpadPKCS(std::vector<uint8_t> &v) {
+    uint8_t n = v.back();
+    if (n < 1 || n > 16 || n > v.size())
         return 0;
     for (int i = 0; i < n; ++i)
-        if ((*v)[v->size() - 1 - i] != n)
+        if (v[v.size() - 1 - i] != n)
             return 0;
-    v->resize(v->size() - n);
+    v.resize(v.size() - n);
     return 1;
 }
 
-std::vector<uint8_t> readFile(const char *path) {
+static std::vector<uint8_t> readFile(const char *path) {
     std::ifstream input_file(path, std::ios::binary);
     std::vector<uint8_t> vec((std::istreambuf_iterator<char>(input_file)),
                              std::istreambuf_iterator<char>());
@@ -38,9 +39,9 @@ std::vector<uint8_t> readFile(const char *path) {
     return vec;
 }
 
-void writeFile(const char *path, std::vector<uint8_t> v) {
+static void writeFile(const char *path, const std::vector<uint8_t> &v) {
     std::ofstream file(path, std::ios::binary);
-    file.write(reinterpret_cast<char *>(&v[0]), v.size());
+    file.write(reinterpret_cast<const char *>(v.data()), static_cast<std::streamsize>(v.size()));
     file.close();
 }
 
@@ -88,7 +89,7 @@ int main() {
         std::vector<uint8_t> dec = ct;
         std::vector<uint8_t> iv2(16, 0);
         d.decryptCBC(dec, iv2);
-        uint8_t ok = unpadPKCS(&dec);
+        uint8_t ok = unpadPKCS(dec);
         CHECK(ok && compareVector(dec, pt), "decrypt + strip PKCS#7 restores plaintext");
     }
     {

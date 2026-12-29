@@ -1,8 +1,11 @@
+#include <algorithm>
+#include <array>
 #include <vector>
 #include <string>
-#include <cstring>
 #include <fstream>
 #include <iterator>
+#include <memory>
+#include <span>
 #include <stdexcept>
 
 #include "TestBase.h"
@@ -14,7 +17,7 @@ using namespace block;
 class BlowfishSuite : public CipherTestBase {
   public:
     std::unique_ptr<BlockCipher> makeKeyed(const char *keyHex) const override {
-        std::unique_ptr<Blowfish> c(new Blowfish());
+        auto c = std::make_unique<Blowfish>();
         c->generateKeys(hexToVec(keyHex));
         return c;
     }
@@ -22,58 +25,65 @@ class BlowfishSuite : public CipherTestBase {
 
 /* The mode wrappers this test drives by hand, because Blowfish's own
    decryptCBC/decryptPCBC/decryptCFB differ from what these vectors expect. */
-void bf_decryptCBC(Blowfish *b, uint8_t *data, int len, uint8_t *iv) {
-    uint8_t cur[8], prev[8];
-    memcpy(prev, iv, 8);
-    for (uint8_t *i = data; i + 8 <= data + len; i = i + 8) {
-        memcpy(cur, i, 8);
-        b->decryptBlock(i);
+static void bf_decryptCBC(const Blowfish &b, std::span<uint8_t> data, std::span<const uint8_t> iv) {
+    std::array<uint8_t, 8> prev{};
+    std::copy(iv.begin(), iv.end(), prev.begin());
+    for (size_t off = 0; off + 8 <= data.size(); off += 8) {
+        auto blk = data.subspan(off, 8);
+        std::array<uint8_t, 8> cur{};
+        std::copy(blk.begin(), blk.end(), cur.begin());
+        b.decryptBlock(blk);
         for (int k = 0; k < 8; ++k) {
-            i[k] ^= prev[k];
+            blk[k] ^= prev[k];
             prev[k] = cur[k];
         }
     }
 }
 
-void bf_decryptPCBC(Blowfish *b, uint8_t *data, int len, uint8_t *iv) {
-    uint8_t cur[8], mask[8];
-    memcpy(mask, iv, 8);
-    for (uint8_t *i = data; i + 8 <= data + len; i = i + 8) {
-        memcpy(cur, i, 8);
-        b->decryptBlock(i);
+static void bf_decryptPCBC(const Blowfish &b, std::span<uint8_t> data,
+                           std::span<const uint8_t> iv) {
+    std::array<uint8_t, 8> mask{};
+    std::copy(iv.begin(), iv.end(), mask.begin());
+    for (size_t off = 0; off + 8 <= data.size(); off += 8) {
+        auto blk = data.subspan(off, 8);
+        std::array<uint8_t, 8> cur{};
+        std::copy(blk.begin(), blk.end(), cur.begin());
+        b.decryptBlock(blk);
         for (int k = 0; k < 8; ++k)
-            i[k] ^= mask[k];
+            blk[k] ^= mask[k];
         for (int k = 0; k < 8; ++k)
-            mask[k] = i[k] ^ cur[k];
+            mask[k] = blk[k] ^ cur[k];
     }
 }
 
-void bf_decryptCFB(Blowfish *b, uint8_t *data, int len, uint8_t *iv) {
-    uint8_t reg[8], ks[8], cur[8];
-    memcpy(reg, iv, 8);
-    for (uint8_t *i = data; i + 8 <= data + len; i = i + 8) {
-        memcpy(ks, reg, 8);
-        memcpy(cur, i, 8);
-        b->encryptBlock(ks);
+static void bf_decryptCFB(const Blowfish &b, std::span<uint8_t> data, std::span<const uint8_t> iv) {
+    std::array<uint8_t, 8> reg{};
+    std::copy(iv.begin(), iv.end(), reg.begin());
+    for (size_t off = 0; off + 8 <= data.size(); off += 8) {
+        auto blk = data.subspan(off, 8);
+        std::array<uint8_t, 8> ks = reg;
+        std::array<uint8_t, 8> cur{};
+        std::copy(blk.begin(), blk.end(), cur.begin());
+        b.encryptBlock(ks);
         for (int k = 0; k < 8; ++k) {
-            i[k] ^= ks[k];
+            blk[k] ^= ks[k];
             reg[k] = cur[k];
         }
     }
 }
 
-uint8_t unpadPKCS(std::vector<uint8_t> *v) {
-    uint8_t n = v->back();
-    if (n < 1 || n > 8 || n > v->size())
+static uint8_t unpadPKCS(std::vector<uint8_t> &v) {
+    uint8_t n = v.back();
+    if (n < 1 || n > 8 || n > v.size())
         return 0;
     for (int i = 0; i < n; ++i)
-        if ((*v)[v->size() - 1 - i] != n)
+        if (v[v.size() - 1 - i] != n)
             return 0;
-    v->resize(v->size() - n);
+    v.resize(v.size() - n);
     return 1;
 }
 
-std::vector<uint8_t> readFile(const char *path) {
+static std::vector<uint8_t> readFile(const char *path) {
     std::ifstream input_file(path, std::ios::binary);
     std::vector<uint8_t> vec((std::istreambuf_iterator<char>(input_file)),
                              std::istreambuf_iterator<char>());
@@ -81,9 +91,9 @@ std::vector<uint8_t> readFile(const char *path) {
     return vec;
 }
 
-void writeFile(const char *path, std::vector<uint8_t> v) {
+static void writeFile(const char *path, const std::vector<uint8_t> &v) {
     std::ofstream file(path, std::ios::binary);
-    file.write(reinterpret_cast<char *>(&v[0]), v.size());
+    file.write(reinterpret_cast<const char *>(v.data()), static_cast<std::streamsize>(v.size()));
     file.close();
 }
 
@@ -114,7 +124,7 @@ int main() {
         c.encryptCBC(std::span<uint8_t>(v).first(16), iv);
         CHECK(!compareVector(v, w), "cbc ciphertext differs from plaintext");
         std::vector<uint8_t> iv2({0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88});
-        bf_decryptCBC(&d, &v[0], 16, &iv2[0]);
+        bf_decryptCBC(d, v, iv2);
         CHECK(compareVector(v, w), "cbc encrypt+decrypt restores plaintext");
     }
 
@@ -129,7 +139,7 @@ int main() {
         std::vector<uint8_t> iv({0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88});
         c.encryptPCBC(std::span<uint8_t>(v).first(16), iv);
         std::vector<uint8_t> iv2({0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88});
-        bf_decryptPCBC(&d, &v[0], 16, &iv2[0]);
+        bf_decryptPCBC(d, v, iv2);
         CHECK(compareVector(v, w), "pcbc encrypt+decrypt restores plaintext");
     }
 
@@ -145,7 +155,7 @@ int main() {
         c.encryptCFB(std::span<uint8_t>(v).first(16), iv);
         CHECK(!compareVector(v, w), "cfb ciphertext differs from plaintext");
         std::vector<uint8_t> iv2({0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88});
-        bf_decryptCFB(&d, &v[0], 16, &iv2[0]);
+        bf_decryptCFB(d, v, iv2);
         CHECK(compareVector(v, w), "cfb encrypt+decrypt restores plaintext");
     }
 
@@ -162,7 +172,7 @@ int main() {
         CHECK(!compareVector(ct, pt), "encrypt() output differs from plaintext");
         std::vector<uint8_t> dec = ct;
         d.decryptECB(dec);
-        uint8_t ok = unpadPKCS(&dec);
+        uint8_t ok = unpadPKCS(dec);
         CHECK(ok && compareVector(dec, pt), "decrypt + strip PKCS#7 restores plaintext");
     }
     {

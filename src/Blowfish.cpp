@@ -1,3 +1,4 @@
+#include <array>
 #include <vector>
 #include <string>
 #include <stdexcept>
@@ -13,74 +14,74 @@ namespace block {
 using namespace detail;
 using namespace tables::blowfish;
 
-FORCE_INLINE uint32_t blowfish_F(const Blowfish *bf, uint32_t x) {
-    return ((bf->SBoxes0[byte0(x)] + bf->SBoxes1[byte1(x)]) ^ bf->SBoxes2[byte2(x)]) +
-           bf->SBoxes3[byte3(x)];
+FORCE_INLINE uint32_t blowfish_F(const Blowfish &bf, uint32_t x) {
+    return ((bf.SBoxes0[byte0(x)] + bf.SBoxes1[byte1(x)]) ^ bf.SBoxes2[byte2(x)]) +
+           bf.SBoxes3[byte3(x)];
 }
 
-FORCE_INLINE void blowfish_round(uint32_t *l, uint32_t *r, int i, const Blowfish *bf) {
-    *l ^= bf->Subkeys[i];
-    *r ^= blowfish_F(bf, *l);
+FORCE_INLINE void blowfish_round(uint32_t &l, uint32_t &r, int i, const Blowfish &bf) {
+    l ^= bf.Subkeys[i];
+    r ^= blowfish_F(bf, l);
 }
 
-static void blowfishEncryptRaw(const Blowfish *bf, uint8_t *block) {
-    uint32_t left = load32_be(block);
-    uint32_t right = load32_be(block + 4);
+static void blowfishEncryptRaw(const Blowfish &bf, std::span<uint8_t, 8> block) {
+    uint32_t left = load32_be(block.first<4>());
+    uint32_t right = load32_be(block.subspan<4, 4>());
 
-    blowfish_round(&left, &right, 0, bf);
-    blowfish_round(&right, &left, 1, bf);
-    blowfish_round(&left, &right, 2, bf);
-    blowfish_round(&right, &left, 3, bf);
-    blowfish_round(&left, &right, 4, bf);
-    blowfish_round(&right, &left, 5, bf);
-    blowfish_round(&left, &right, 6, bf);
-    blowfish_round(&right, &left, 7, bf);
-    blowfish_round(&left, &right, 8, bf);
-    blowfish_round(&right, &left, 9, bf);
-    blowfish_round(&left, &right, 10, bf);
-    blowfish_round(&right, &left, 11, bf);
-    blowfish_round(&left, &right, 12, bf);
-    blowfish_round(&right, &left, 13, bf);
-    blowfish_round(&left, &right, 14, bf);
-    blowfish_round(&right, &left, 15, bf);
-    left ^= bf->Subkeys[16];
-    right ^= bf->Subkeys[17];
+    blowfish_round(left, right, 0, bf);
+    blowfish_round(right, left, 1, bf);
+    blowfish_round(left, right, 2, bf);
+    blowfish_round(right, left, 3, bf);
+    blowfish_round(left, right, 4, bf);
+    blowfish_round(right, left, 5, bf);
+    blowfish_round(left, right, 6, bf);
+    blowfish_round(right, left, 7, bf);
+    blowfish_round(left, right, 8, bf);
+    blowfish_round(right, left, 9, bf);
+    blowfish_round(left, right, 10, bf);
+    blowfish_round(right, left, 11, bf);
+    blowfish_round(left, right, 12, bf);
+    blowfish_round(right, left, 13, bf);
+    blowfish_round(left, right, 14, bf);
+    blowfish_round(right, left, 15, bf);
+    left ^= bf.Subkeys[16];
+    right ^= bf.Subkeys[17];
 
-    store32_be(block + 4, left);
-    store32_be(block, right);
+    store32_be(block.subspan<4, 4>(), left);
+    store32_be(block.first<4>(), right);
 }
 
-void Blowfish::encryptBlock(uint8_t *block) const {
-    requireKey();
-    blowfishEncryptRaw(this, block);
+void Blowfish::encryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
+    blowfishEncryptRaw(*this, block.first<8>());
 }
 
-void Blowfish::decryptBlock(uint8_t *block) const {
-    requireKey();
-    uint32_t left = load32_be(block);
-    uint32_t right = load32_be(block + 4);
+void Blowfish::decryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
+    uint32_t left = load32_be(block.first<4>());
+    uint32_t right = load32_be(block.subspan<4, 4>());
 
-    blowfish_round(&left, &right, 17, this);
-    blowfish_round(&right, &left, 16, this);
-    blowfish_round(&left, &right, 15, this);
-    blowfish_round(&right, &left, 14, this);
-    blowfish_round(&left, &right, 13, this);
-    blowfish_round(&right, &left, 12, this);
-    blowfish_round(&left, &right, 11, this);
-    blowfish_round(&right, &left, 10, this);
-    blowfish_round(&left, &right, 9, this);
-    blowfish_round(&right, &left, 8, this);
-    blowfish_round(&left, &right, 7, this);
-    blowfish_round(&right, &left, 6, this);
-    blowfish_round(&left, &right, 5, this);
-    blowfish_round(&right, &left, 4, this);
-    blowfish_round(&left, &right, 3, this);
-    blowfish_round(&right, &left, 2, this);
+    blowfish_round(left, right, 17, *this);
+    blowfish_round(right, left, 16, *this);
+    blowfish_round(left, right, 15, *this);
+    blowfish_round(right, left, 14, *this);
+    blowfish_round(left, right, 13, *this);
+    blowfish_round(right, left, 12, *this);
+    blowfish_round(left, right, 11, *this);
+    blowfish_round(right, left, 10, *this);
+    blowfish_round(left, right, 9, *this);
+    blowfish_round(right, left, 8, *this);
+    blowfish_round(left, right, 7, *this);
+    blowfish_round(right, left, 6, *this);
+    blowfish_round(left, right, 5, *this);
+    blowfish_round(right, left, 4, *this);
+    blowfish_round(left, right, 3, *this);
+    blowfish_round(right, left, 2, *this);
     left ^= Subkeys[1];
     right ^= Subkeys[0];
 
-    store32_be(block + 4, left);
-    store32_be(block, right);
+    store32_be(block.subspan<4, 4>(), left);
+    store32_be(block.first<4>(), right);
 }
 
 void Blowfish::generateKeys(std::span<const uint8_t> key) {
@@ -107,35 +108,34 @@ void Blowfish::generateKeys(std::span<const uint8_t> key) {
     SBoxes2 = SBox_data[2];
     SBoxes3 = SBox_data[3];
 
-    uint8_t P[8] = {(uint8_t)0, (uint8_t)0, (uint8_t)0, (uint8_t)0,
-                    (uint8_t)0, (uint8_t)0, (uint8_t)0, (uint8_t)0};
+    std::array<uint8_t, 8> P{};
 
     for (int i = 0; i < (int)Subkeys.size(); i = i + 2) {
-        blowfishEncryptRaw(this, P);
+        blowfishEncryptRaw(*this, P);
         Subkeys[i] = ((uint32_t)P[0] << 24) + ((uint32_t)P[1] << 16) + ((uint32_t)P[2] << 8) + P[3];
         Subkeys[i + 1] =
             ((uint32_t)P[4] << 24) + ((uint32_t)P[5] << 16) + ((uint32_t)P[6] << 8) + P[7];
     }
     for (int i = 0; i < (int)SBoxes0.size(); i = i + 2) {
-        blowfishEncryptRaw(this, P);
+        blowfishEncryptRaw(*this, P);
         SBoxes0[i] = ((uint32_t)P[0] << 24) + ((uint32_t)P[1] << 16) + ((uint32_t)P[2] << 8) + P[3];
         SBoxes0[i + 1] =
             ((uint32_t)P[4] << 24) + ((uint32_t)P[5] << 16) + ((uint32_t)P[6] << 8) + P[7];
     }
     for (int i = 0; i < (int)SBoxes1.size(); i = i + 2) {
-        blowfishEncryptRaw(this, P);
+        blowfishEncryptRaw(*this, P);
         SBoxes1[i] = ((uint32_t)P[0] << 24) + ((uint32_t)P[1] << 16) + ((uint32_t)P[2] << 8) + P[3];
         SBoxes1[i + 1] =
             ((uint32_t)P[4] << 24) + ((uint32_t)P[5] << 16) + ((uint32_t)P[6] << 8) + P[7];
     }
     for (int i = 0; i < (int)SBoxes2.size(); i = i + 2) {
-        blowfishEncryptRaw(this, P);
+        blowfishEncryptRaw(*this, P);
         SBoxes2[i] = ((uint32_t)P[0] << 24) + ((uint32_t)P[1] << 16) + ((uint32_t)P[2] << 8) + P[3];
         SBoxes2[i + 1] =
             ((uint32_t)P[4] << 24) + ((uint32_t)P[5] << 16) + ((uint32_t)P[6] << 8) + P[7];
     }
     for (int i = 0; i < (int)SBoxes3.size(); i = i + 2) {
-        blowfishEncryptRaw(this, P);
+        blowfishEncryptRaw(*this, P);
         SBoxes3[i] = ((uint32_t)P[0] << 24) + ((uint32_t)P[1] << 16) + ((uint32_t)P[2] << 8) + P[3];
         SBoxes3[i + 1] =
             ((uint32_t)P[4] << 24) + ((uint32_t)P[5] << 16) + ((uint32_t)P[6] << 8) + P[7];

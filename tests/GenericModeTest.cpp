@@ -361,10 +361,10 @@ static void runKeyGuard(const char *name, BlockCipher &c, BadKey badKey, GoodKey
     char path[] = "/tmp/opencode/keyguard-unused";
 
     snprintf(label, sizeof(label), "%s encryptBlock without generateKeys throws", name);
-    CHECK(throwsAs<std::logic_error>([&] { c.encryptBlock(&block[0]); }), label);
+    CHECK(throwsAs<std::logic_error>([&] { c.encryptBlock(block); }), label);
 
     snprintf(label, sizeof(label), "%s decryptBlock without generateKeys throws", name);
-    CHECK(throwsAs<std::logic_error>([&] { c.decryptBlock(&block[0]); }), label);
+    CHECK(throwsAs<std::logic_error>([&] { c.decryptBlock(block); }), label);
 
     snprintf(label, sizeof(label), "%s encryptECB without generateKeys throws", name);
     CHECK(throwsAs<std::logic_error>([&] { c.encryptECB(std::span<uint8_t>(block).first(bs)); }),
@@ -394,6 +394,25 @@ static void runKeyGuard(const char *name, BlockCipher &c, BadKey badKey, GoodKey
           label);
 
     goodKey();
+    snprintf(label, sizeof(label), "%s encryptBlock rejects a short span", name);
+    CHECK(throwsInvalidArgument([&] { c.encryptBlock(std::span<uint8_t>(block).first(bs - 1)); }),
+          label);
+    snprintf(label, sizeof(label), "%s decryptBlock rejects a short span", name);
+    CHECK(throwsInvalidArgument([&] { c.decryptBlock(std::span<uint8_t>(block).first(bs - 1)); }),
+          label);
+    snprintf(label, sizeof(label), "%s encryptBlock rejects a long span", name);
+    CHECK(throwsAs<std::invalid_argument>([&] {
+              std::vector<uint8_t> tooLong(bs + 1, 0x5a);
+              c.encryptBlock(tooLong);
+          }),
+          label);
+    snprintf(label, sizeof(label), "%s decryptBlock rejects a long span", name);
+    CHECK(throwsAs<std::invalid_argument>([&] {
+              std::vector<uint8_t> tooLong(bs + 1, 0x5a);
+              c.decryptBlock(tooLong);
+          }),
+          label);
+
     std::vector<uint8_t> ct = c.encryptMode(pt, BlockMode::ECB, Padding::PKCS7);
     std::vector<uint8_t> rt = c.decryptMode(ct, BlockMode::ECB, Padding::PKCS7);
     snprintf(label, sizeof(label), "%s works after a successful generateKeys", name);

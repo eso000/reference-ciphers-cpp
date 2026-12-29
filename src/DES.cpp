@@ -131,12 +131,10 @@ void DES::generateKeys(std::span<const uint8_t> key) {
     keySet = true;
 }
 
-void DES::encryptBlock(uint8_t *block) const {
-    requireKey();
-    uint8_t *lb = block;
-    uint8_t *rb = block + 4;
-    uint32_t left = load32_be(lb);
-    uint32_t right = load32_be(rb);
+void DES::encryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
+    uint32_t left = load32_be(block.first<4>());
+    uint32_t right = load32_be(block.subspan<4, 4>());
 
     uint64_t temp;
     if (use_alt)
@@ -170,16 +168,14 @@ void DES::encryptBlock(uint8_t *block) const {
 
     right = (uint32_t)(temp & 0xffffffff);
     left = (uint32_t)(temp >> 32);
-    store32_be(lb, left);
-    store32_be(rb, right);
+    store32_be(block.first<4>(), left);
+    store32_be(block.subspan<4, 4>(), right);
 }
 
-void DES::decryptBlock(uint8_t *block) const {
-    requireKey();
-    uint8_t *lb = block;
-    uint8_t *rb = block + 4;
-    uint32_t left = load32_be(lb);
-    uint32_t right = load32_be(rb);
+void DES::decryptBlock(std::span<uint8_t> block) const {
+    requireBlock(block);
+    uint32_t left = load32_be(block.first<4>());
+    uint32_t right = load32_be(block.subspan<4, 4>());
 
     uint64_t temp;
     if (use_alt)
@@ -213,8 +209,8 @@ void DES::decryptBlock(uint8_t *block) const {
 
     right = (uint32_t)(temp & 0xffffffff);
     left = (uint32_t)(temp >> 32);
-    store32_be(lb, left);
-    store32_be(rb, right);
+    store32_be(block.first<4>(), left);
+    store32_be(block.subspan<4, 4>(), right);
 }
 
 size_t DES::blockSize() const noexcept { return 8; }
