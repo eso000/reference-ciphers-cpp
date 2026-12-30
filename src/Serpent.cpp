@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <vector>
 #include <string>
 #include <stdexcept>
@@ -21,30 +22,30 @@ using namespace tables::serpent;
 
 /* The ten steps of the paper's linear transformation, in its order. */
 FORCE_INLINE void serpent_LT(std::span<uint32_t, 4> x) {
-    x[0] = rotl(x[0], 13);
-    x[2] = rotl(x[2], 3);
+    x[0] = std::rotl(x[0], 13);
+    x[2] = std::rotl(x[2], 3);
     x[1] = x[1] ^ x[0] ^ x[2];
     x[3] = x[3] ^ x[2] ^ (x[0] << 3);
-    x[1] = rotl(x[1], 1);
-    x[3] = rotl(x[3], 7);
+    x[1] = std::rotl(x[1], 1);
+    x[3] = std::rotl(x[3], 7);
     x[0] = x[0] ^ x[1] ^ x[3];
     x[2] = x[2] ^ x[3] ^ (x[1] << 7);
-    x[0] = rotl(x[0], 5);
-    x[2] = rotl(x[2], 22);
+    x[0] = std::rotl(x[0], 5);
+    x[2] = std::rotl(x[2], 22);
 }
 
 /* The same ten steps in reverse order, with every rotation turned around. */
 FORCE_INLINE void serpent_invLT(std::span<uint32_t, 4> x) {
-    x[2] = rotr(x[2], 22);
-    x[0] = rotr(x[0], 5);
+    x[2] = std::rotr(x[2], 22);
+    x[0] = std::rotr(x[0], 5);
     x[2] = x[2] ^ x[3] ^ (x[1] << 7);
     x[0] = x[0] ^ x[1] ^ x[3];
-    x[3] = rotr(x[3], 7);
-    x[1] = rotr(x[1], 1);
+    x[3] = std::rotr(x[3], 7);
+    x[1] = std::rotr(x[1], 1);
     x[3] = x[3] ^ x[2] ^ (x[0] << 3);
     x[1] = x[1] ^ x[0] ^ x[2];
-    x[2] = rotr(x[2], 3);
-    x[0] = rotr(x[0], 13);
+    x[2] = std::rotr(x[2], 3);
+    x[0] = std::rotr(x[0], 13);
 }
 
 FORCE_INLINE void serpent_addRoundKey(std::span<uint32_t, 4> x, int i, const Serpent &s) {
@@ -344,7 +345,7 @@ void Serpent::generateKeys(std::span<const uint8_t> key) {
        key words are w_-8 .. w_-1, so w[8] holds w_0. */
     for (int i = 8; i < 140; ++i) {
         wi = w[i - 8] ^ w[i - 5] ^ w[i - 3] ^ w[i - 1] ^ 0x9E3779B9u ^ (uint32_t)(i - 8);
-        wi = rotl(wi, 11);
+        wi = std::rotl(wi, 11);
         w[i] = wi;
     }
     /* Subkey i is prekeys 4i .. 4i+3 through S-box (3 - i) mod 8, which is the

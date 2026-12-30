@@ -1,4 +1,5 @@
 #include <array>
+#include <bit>
 #include <vector>
 #include <stdexcept>
 
@@ -81,23 +82,23 @@ FORCE_INLINE uint32_t twofish_g(const Twofish &tf, uint32_t x) {
    Feistel swap without moving any data. */
 FORCE_INLINE void twofish_round(int i, uint32_t l0, uint32_t l1, uint32_t r0, uint32_t r1,
                                 uint32_t &nl0, uint32_t &nl1, const Twofish &tf) {
-    std::array<uint32_t, 2> t{twofish_g(tf, l0), twofish_g(tf, rotl(l1, 8))};
+    std::array<uint32_t, 2> t{twofish_g(tf, l0), twofish_g(tf, std::rotl(l1, 8))};
     twofish_pht(t);
     t[0] += tf.Subkeys[2 * i + 8];
     t[1] += tf.Subkeys[2 * i + 9];
-    nl0 = rotr(t[0] ^ r0, 1);
-    nl1 = t[1] ^ rotl(r1, 1);
+    nl0 = std::rotr(t[0] ^ r0, 1);
+    nl1 = t[1] ^ std::rotl(r1, 1);
 }
 
 /* The inverse round: the same F, with the rotations of the mixing step undone. */
 FORCE_INLINE void twofish_invRound(int i, uint32_t l0, uint32_t l1, uint32_t r0, uint32_t r1,
                                    uint32_t &nl0, uint32_t &nl1, const Twofish &tf) {
-    std::array<uint32_t, 2> t{twofish_g(tf, l0), twofish_g(tf, rotl(l1, 8))};
+    std::array<uint32_t, 2> t{twofish_g(tf, l0), twofish_g(tf, std::rotl(l1, 8))};
     twofish_pht(t);
     t[0] += tf.Subkeys[2 * i + 8];
     t[1] += tf.Subkeys[2 * i + 9];
-    nl0 = t[0] ^ rotl(r0, 1);
-    nl1 = rotr(t[1] ^ r1, 1);
+    nl0 = t[0] ^ std::rotl(r0, 1);
+    nl1 = std::rotr(t[1] ^ r1, 1);
 }
 uint32_t Twofish::multgf(uint32_t a, uint32_t b, uint32_t pol) const {
     if (b == 0)
@@ -229,13 +230,13 @@ void Twofish::generateKeys(std::span<const uint8_t> key) {
             b0 = twofish_h128(b0, M_odd);
             break;
         }
-        b0 = rotl(b0, 8);
+        b0 = std::rotl(b0, 8);
         std::array<uint32_t, 2> p{a0, b0};
         twofish_pht(p);
         a0 = p[0];
         b0 = p[1];
         Subkeys.push_back(a0);
-        b0 = rotl(b0, 9);
+        b0 = std::rotl(b0, 9);
         Subkeys.push_back(b0);
     }
     keySet = true;

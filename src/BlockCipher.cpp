@@ -17,7 +17,6 @@ constexpr size_t MAX_BLOCK = 16;
 
 using Block = std::array<uint8_t, MAX_BLOCK>;
 
-/* Precondition: src covers at least dst. */
 void xorBlock(std::span<uint8_t> dst, std::span<const uint8_t> src) {
     for (size_t i = 0; i < std::min(src.size(), dst.size()); ++i)
         dst[i] ^= src[i];
@@ -35,9 +34,6 @@ Block loadBlock(std::span<const uint8_t> src) {
     std::copy_n(src.begin(), src.size(), b.begin());
     return b;
 }
-
-/* The first n bytes of a scratch block as a span. */
-std::span<uint8_t> blockSpan(Block &b, size_t n) { return std::span<uint8_t>(b).first(n); }
 
 } // namespace
 
@@ -139,13 +135,13 @@ void BlockCipher::encryptCFB(std::span<uint8_t> data, std::span<const uint8_t> i
     size_t off = 0;
     for (; data.size() - off >= bs; off += bs) {
         auto blk = data.subspan(off, bs);
-        encryptBlock(blockSpan(reg, bs));
-        xorBlock(blk, blockSpan(reg, bs));
+        encryptBlock(std::span{reg}.first(bs));
+        xorBlock(blk, std::span{reg}.first(bs));
         std::copy_n(blk.begin(), bs, reg.begin());
     }
     if (off < data.size()) {
-        encryptBlock(blockSpan(reg, bs));
-        xorBlock(data.subspan(off), blockSpan(reg, data.size() - off));
+        encryptBlock(std::span{reg}.first(bs));
+        xorBlock(data.subspan(off), std::span{reg}.first(data.size() - off));
     }
 }
 
@@ -157,14 +153,14 @@ void BlockCipher::decryptCFB(std::span<uint8_t> data, std::span<const uint8_t> i
     size_t off = 0;
     for (; data.size() - off >= bs; off += bs) {
         auto blk = data.subspan(off, bs);
-        encryptBlock(blockSpan(reg, bs));
+        encryptBlock(std::span{reg}.first(bs));
         const Block cipherBlock = loadBlock(blk);
-        xorBlock(blk, blockSpan(reg, bs));
+        xorBlock(blk, std::span{reg}.first(bs));
         reg = cipherBlock;
     }
     if (off < data.size()) {
-        encryptBlock(blockSpan(reg, bs));
-        xorBlock(data.subspan(off), blockSpan(reg, data.size() - off));
+        encryptBlock(std::span{reg}.first(bs));
+        xorBlock(data.subspan(off), std::span{reg}.first(data.size() - off));
     }
 }
 
@@ -175,12 +171,12 @@ void BlockCipher::encryptOFB(std::span<uint8_t> data, std::span<const uint8_t> i
     Block reg = loadBlock(iv);
     size_t off = 0;
     for (; data.size() - off >= bs; off += bs) {
-        encryptBlock(blockSpan(reg, bs));
-        xorBlock(data.subspan(off, bs), blockSpan(reg, bs));
+        encryptBlock(std::span{reg}.first(bs));
+        xorBlock(data.subspan(off, bs), std::span{reg}.first(bs));
     }
     if (off < data.size()) {
-        encryptBlock(blockSpan(reg, bs));
-        xorBlock(data.subspan(off), blockSpan(reg, data.size() - off));
+        encryptBlock(std::span{reg}.first(bs));
+        xorBlock(data.subspan(off), std::span{reg}.first(data.size() - off));
     }
 }
 
@@ -197,14 +193,14 @@ void BlockCipher::encryptCTR(std::span<uint8_t> data, std::span<const uint8_t> i
     size_t off = 0;
     for (; data.size() - off >= bs; off += bs) {
         Block ks = ctr;
-        encryptBlock(blockSpan(ks, bs));
-        xorBlock(data.subspan(off, bs), blockSpan(ks, bs));
-        incrementCounter(blockSpan(ctr, bs));
+        encryptBlock(std::span{ks}.first(bs));
+        xorBlock(data.subspan(off, bs), std::span{ks}.first(bs));
+        incrementCounter(std::span{ctr}.first(bs));
     }
     if (off < data.size()) {
         Block ks = ctr;
-        encryptBlock(blockSpan(ks, bs));
-        xorBlock(data.subspan(off), blockSpan(ks, bs));
+        encryptBlock(std::span{ks}.first(bs));
+        xorBlock(data.subspan(off), std::span{ks}.first(bs));
     }
 }
 
@@ -248,7 +244,7 @@ std::vector<uint8_t> BlockCipher::encryptMode(std::span<const uint8_t> plt, Bloc
         if (padding == Padding::None && out.size() % bs != 0)
             throw std::invalid_argument("Padding::None requires block-aligned input");
         const size_t missing =
-            (padding == Padding::Zeros) ? (bs - out.size() % bs) % bs : missingFor(out.size(), bs);
+            (padding == Padding::Zeros) ? (bs - out.size() % bs) % bs : bs - out.size() % bs;
         pad(out, missing, padding);
     }
     if (out.empty())

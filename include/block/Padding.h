@@ -8,8 +8,6 @@ namespace block {
 
 enum class Padding { None, Zeros, PKCS7, ANSIX923, ISO78164 };
 
-size_t missingFor(size_t len, size_t blockSize);
-
 void pad(std::vector<uint8_t> &buf, size_t missing, Padding type);
 
 /* Returns false when the padding is malformed and leaves buf untouched;

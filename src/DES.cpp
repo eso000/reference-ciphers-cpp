@@ -1,3 +1,4 @@
+#include <bit>
 #include <vector>
 #include <string>
 #include <stdexcept>
@@ -34,42 +35,28 @@ uint64_t DES::feistel(uint32_t r, int i) const {
 
 void DES::round(uint32_t &l, uint32_t &r, int i) const { l ^= (uint32_t)feistel(r, i); }
 
-static inline uint32_t rol32(uint32_t x, int n) {
-    n &= 31;
-    if (!n)
-        return x;
-    return (x << n) | (x >> (32 - n));
-}
-
-static inline uint32_t ror32(uint32_t x, int n) {
-    n &= 31;
-    if (!n)
-        return x;
-    return (x >> n) | (x << (32 - n));
-}
-
 uint64_t DES::ip_perm_alt(uint64_t block) {
     uint32_t left = block >> 32;
     uint32_t right = block & 0xffffffff;
     uint32_t work;
 
-    right = rol32(right, 4);
+    right = std::rotl(right, 4);
     work = (left ^ right) & 0xf0f0f0f0;
     left ^= work;
-    right = ror32(right ^ work, 20);
+    right = std::rotr(right ^ work, 20);
     work = (left ^ right) & 0xffff0000;
     left ^= work;
-    right = ror32(right ^ work, 18);
+    right = std::rotr(right ^ work, 18);
     work = (left ^ right) & 0x33333333;
     left ^= work;
-    right = ror32(right ^ work, 6);
+    right = std::rotr(right ^ work, 6);
     work = (left ^ right) & 0x00ff00ff;
     left ^= work;
-    right = rol32(right ^ work, 9);
+    right = std::rotl(right ^ work, 9);
     work = (left ^ right) & 0xaaaaaaaa;
-    left = rol32(left ^ work, 1);
+    left = std::rotl(left ^ work, 1);
     right ^= work;
-    return ((uint64_t)rol32(left, 31) << 32) | rol32(right, 31);
+    return ((uint64_t)std::rotl(left, 31) << 32) | std::rotl(right, 31);
 }
 
 uint64_t DES::fp_perm_alt(uint64_t block) {
@@ -77,24 +64,24 @@ uint64_t DES::fp_perm_alt(uint64_t block) {
     uint32_t right = block & 0xffffffff;
     uint32_t work;
 
-    left = rol32(left, 1);
-    right = rol32(right, 1);
-    work = (ror32(left, 1) ^ right) & 0xaaaaaaaa;
-    left = ror32(left, 1) ^ work;
+    left = std::rotl(left, 1);
+    right = std::rotl(right, 1);
+    work = (std::rotr(left, 1) ^ right) & 0xaaaaaaaa;
+    left = std::rotr(left, 1) ^ work;
     right ^= work;
-    work = (left ^ ror32(right, 9)) & 0x00ff00ff;
+    work = (left ^ std::rotr(right, 9)) & 0x00ff00ff;
     left ^= work;
-    right = ror32(right, 9) ^ work;
-    work = (left ^ rol32(right, 6)) & 0x33333333;
+    right = std::rotr(right, 9) ^ work;
+    work = (left ^ std::rotl(right, 6)) & 0x33333333;
     left ^= work;
-    right = rol32(right, 6) ^ work;
-    work = (left ^ rol32(right, 18)) & 0xffff0000;
+    right = std::rotl(right, 6) ^ work;
+    work = (left ^ std::rotl(right, 18)) & 0xffff0000;
     left ^= work;
-    right = rol32(right, 18) ^ work;
-    work = (left ^ rol32(right, 20)) & 0xf0f0f0f0;
+    right = std::rotl(right, 18) ^ work;
+    work = (left ^ std::rotl(right, 20)) & 0xf0f0f0f0;
     left ^= work;
-    right = rol32(right, 20) ^ work;
-    right = ror32(right, 4);
+    right = std::rotl(right, 20) ^ work;
+    right = std::rotr(right, 4);
     return ((uint64_t)left << 32) | right;
 }
 

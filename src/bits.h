@@ -1,6 +1,5 @@
 #pragma once
 
-#include <bit>
 #include <cstdint>
 #include <span>
 
@@ -16,9 +15,6 @@ FORCE_INLINE constexpr uint8_t byte0(uint32_t x) { return static_cast<uint8_t>(x
 FORCE_INLINE constexpr uint8_t byte1(uint32_t x) { return static_cast<uint8_t>(x >> 16); }
 FORCE_INLINE constexpr uint8_t byte2(uint32_t x) { return static_cast<uint8_t>(x >> 8); }
 FORCE_INLINE constexpr uint8_t byte3(uint32_t x) { return static_cast<uint8_t>(x); }
-
-FORCE_INLINE constexpr uint32_t rotl(uint32_t x, int n) { return std::rotl(x, n); }
-FORCE_INLINE constexpr uint32_t rotr(uint32_t x, int n) { return std::rotr(x, n); }
 
 FORCE_INLINE constexpr uint32_t load32_be(std::span<const uint8_t> p) {
     return (uint32_t{p[0]} << 24) | (uint32_t{p[1]} << 16) | (uint32_t{p[2]} << 8) | uint32_t{p[3]};

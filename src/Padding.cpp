@@ -2,8 +2,6 @@
 
 namespace block {
 
-size_t missingFor(size_t len, size_t blockSize) { return blockSize - (len % blockSize); }
-
 void pad(std::vector<uint8_t> &buf, size_t missing, Padding type) {
     if (missing == 0)
         return;
